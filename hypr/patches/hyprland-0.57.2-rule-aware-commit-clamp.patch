@@ -1,0 +1,9 @@
+--- a/src/desktop/view/window/Window.cpp
++++ b/src/desktop/view/window/Window.cpp
+@@ -1791,5 +1791,4 @@ void CWindow::commitWindow(bool initialCommit) {
+     if (!m_backend->isX11() && !Fullscreen::controller()->isFullscreen(m_self.lock()) && m_target->floating()) {
+-        const auto HINTS = m_backend->geometryHints(eBackendState::BACKEND_STATE_CURRENT);
+-        if (clampWindowSize(HINTS.minSize, HINTS.maxSize))
++        if (clampWindowSize(m_target->minSize(), m_target->maxSize()))
+             g_pHyprRenderer->damageWindow(m_self.lock());
+     }

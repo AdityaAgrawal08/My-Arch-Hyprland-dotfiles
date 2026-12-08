@@ -225,8 +225,32 @@ hl.bind(mainMod .. " + SHIFT + minus",
   { description = "Decrease UI scale (Shift+-)" })
 
 -- Window actions
-hl.bind(mainMod .. " + F", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mainMod .. " + F", function()
+  local w = hl.get_active_window()
+  if not w then return end
+
+  local fs = w.fullscreen ~= 0 or w.fullscreen_client ~= 0
+
+  -- Resize dispatchers refuse fullscreen/maximized windows.
+  if fs then
+    hl.dispatch(hl.dsp.window.fullscreen_state({
+      internal = 0,
+      client   = 0,
+      action   = "set",
+    }))
+  end
+
+  -- float() uses toggle-action names: toggle/enable/disable.
+  hl.dispatch(hl.dsp.window.float({
+    action = fs and "enable" or "toggle",
+  }))
+end)
+
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
+
+hl.bind(mainMod .. " + ALT + F",
+  hl.dsp.exec_cmd("~/.config/hypr/scripts/force-size.sh"),
+  { description = "Force active window to exact size" })
 
 -- Layout
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
@@ -313,6 +337,39 @@ hl.window_rule({
 
   suppress_event = "maximize",
 })
+
+-- Let floating windows be resized past their client-advertised hints.
+-- Hyprland rejects min_size components below 1, so "1 1" is the floor.
+-- float = true is a MATCH here: tiled windows keep their layout-driven size.
+hl.window_rule({
+  name        = "unlimited-resize",
+  match       = { class = ".*", float = true },
+  min_size    = "1 1",
+  no_max_size = true,
+})
+
+-- If one app genuinely breaks under the override above, exclude it here
+-- instead of trying to undo the rule with a later one:
+--
+-- match = { class = "negative:^(broken-app)$", float = true },
+--
+-- Per-app escape hatch for a stubborn XWayland app.
+--
+-- To enable it for one application, ask opencode:
+--   "Find <app>'s class and enable force-resizable-example-x11 for it."
+--
+-- It can read the class from `hyprctl clients -j`, uncomment this block,
+-- replace both "example" strings, and tell you to restart the app
+-- (suppress_event is static and only applied at map time). Launch the app
+-- through ~/.config/hypr/scripts/x11-run.sh first so xwayland = true matches.
+--
+-- hl.window_rule({
+--   name           = "force-resizable-example-x11",
+--   match          = { class = "^example$", xwayland = true },
+--   min_size       = "1 1",
+--   no_max_size    = true,
+--   suppress_event = "x11configurerequest",
+-- })
 
 hl.window_rule({
   name        = "apply-something",
