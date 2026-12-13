@@ -33,8 +33,12 @@ def main() -> int:
     if args.notify:
         from dashboard.core import store
         from dashboard.core.events import event_body, notification_title
+        from dashboard.core.models import valid_id
         from dashboard.ui.notification import show
 
+        # Reject malformed IDs at the CLI boundary before touching state.
+        if not valid_id(args.notify):
+            return 2
         state = store.load()
         event = next((item for item in state.events if item.id == args.notify), None)
         if event is None:

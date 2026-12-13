@@ -246,11 +246,19 @@ class IPCTests(unittest.TestCase):
 
     def test_request_clear(self) -> None:
         self.assertFalse(ipc.close_requested())
-        ipc.request_close()
+        ipc.request_close(pid=os.getpid())
         self.assertTrue(ipc.close_requested())
         ipc.clear_close_request()
         self.assertFalse(ipc.close_requested())
-        self.assertFalse(ipc.CLOSE_FILE.exists())
+        self.assertFalse(
+            (ipc.RUNTIME_ROOT / f"{ipc.CLOSE_PREFIX}{os.getpid()}").exists()
+        )
+
+    def test_close_requests_are_per_pid(self) -> None:
+        ipc.request_close(pid=4242)
+        self.assertTrue(ipc.close_requested(pid=4242))
+        self.assertFalse(ipc.close_requested(pid=4343))
+        self.assertFalse(ipc.close_requested())
 
 
 if __name__ == "__main__":

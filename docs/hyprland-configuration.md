@@ -102,7 +102,6 @@ duplication is harmless.
 | Command | Purpose |
 | --- | --- |
 | `battery-notify.sh` | Compile/run the UPower battery notifier |
-| `adaptive-font.py` | Adaptive Kitty font/padding daemon |
 | `nm-applet` | NetworkManager tray applet |
 | `waybar-scale.py start` | Start Waybar with scaled/themed CSS |
 | `wallpaper_switch.sh restore` | Restore wallpaper, backend, palette, and themed surfaces |

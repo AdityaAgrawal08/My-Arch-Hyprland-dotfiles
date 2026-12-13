@@ -1,13 +1,29 @@
 from __future__ import annotations
 
+import math
+import re
 import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import date
 from typing import Any
 
+# Every persisted ID is a uuid4 hex string. Validating it on load keeps
+# attacker-controlled state from reaching systemd unit names and argv.
+ID_PATTERN = re.compile(r"^[0-9a-f]{32}$")
+# 2100-01-01T00:00:00Z: anything outside the epoch..2100 window is corruption.
+MAX_TIMESTAMP = 4_102_444_800.0
+
 
 def new_id() -> str:
     return uuid.uuid4().hex
+
+
+def valid_id(value: Any) -> bool:
+    return isinstance(value, str) and ID_PATTERN.fullmatch(value) is not None
+
+
+def _as_id(value: Any) -> str:
+    return value if valid_id(value) else new_id()
 
 
 def _as_str(value: Any) -> str:
@@ -16,9 +32,16 @@ def _as_str(value: Any) -> str:
 
 def _as_float(value: Any) -> float:
     try:
-        return float(value)
+        result = float(value)
     except (TypeError, ValueError):
         return 0.0
+    return result if math.isfinite(result) else 0.0
+
+
+def _as_timestamp(value: Any) -> float:
+    """Parse a wall-clock timestamp, mapping NaN/inf/out-of-range to 0."""
+    result = _as_float(value)
+    return result if 0.0 <= result <= MAX_TIMESTAMP else 0.0
 
 
 @dataclass
@@ -31,7 +54,7 @@ class Subtask:
     def from_dict(cls, data: Any) -> "Subtask":
         data = data if isinstance(data, dict) else {}
         return cls(
-            id=_as_str(data.get("id")) or new_id(),
+            id=_as_id(data.get("id")),
             name=_as_str(data.get("name")),
             completed=bool(data.get("completed", False)),
         )
@@ -49,7 +72,7 @@ class Todo:
     def from_dict(cls, data: Any) -> "Todo":
         data = data if isinstance(data, dict) else {}
         return cls(
-            id=_as_str(data.get("id")) or new_id(),
+            id=_as_id(data.get("id")),
             name=_as_str(data.get("name")),
             description=_as_str(data.get("description")),
             completed=bool(data.get("completed", False)),
@@ -80,11 +103,11 @@ class Event:
     def from_dict(cls, data: Any) -> "Event":
         data = data if isinstance(data, dict) else {}
         return cls(
-            id=_as_str(data.get("id")) or new_id(),
+            id=_as_id(data.get("id")),
             name=_as_str(data.get("name")),
             description=_as_str(data.get("description")),
-            end_at=_as_float(data.get("end_at")),
-            notify_at=_as_float(data.get("notify_at")),
+            end_at=_as_timestamp(data.get("end_at")),
+            notify_at=_as_timestamp(data.get("notify_at")),
             completed=bool(data.get("completed", False)),
             notified=bool(data.get("notified", False)),
             dismissed=bool(data.get("dismissed", False)),
@@ -143,8 +166,12 @@ class DashboardState:
     @classmethod
     def from_dict(cls, data: Any) -> "DashboardState":
         data = data if isinstance(data, dict) else {}
+        try:
+            version = int(data.get("version") or 1)
+        except (TypeError, ValueError):
+            version = 1
         return cls(
-            version=int(data.get("version") or 1),
+            version=version if version > 0 else 1,
             todos=[Todo.from_dict(item) for item in _as_list(data.get("todos"))],
             events=[Event.from_dict(item) for item in _as_list(data.get("events"))],
             calendar=CalendarSelection.from_dict(data.get("calendar")),

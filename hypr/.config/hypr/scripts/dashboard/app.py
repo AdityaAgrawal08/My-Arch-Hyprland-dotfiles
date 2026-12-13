@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import signal
 import sys
 import time
@@ -77,4 +78,5 @@ class DashboardApp:
     @staticmethod
     def _on_terminate(_signum: int, _frame: object) -> None:
         # Best-effort fallback; the file-based poll is the reliable path.
-        ipc.request_close()
+        # Target our own PID so a stale PID file cannot redirect the request.
+        ipc.request_close(pid=os.getpid())

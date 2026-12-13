@@ -8,6 +8,9 @@ from . import notifier, scheduler, store
 from .models import DashboardState, Event
 
 SNOOZE_SECONDS = 300  # 5 minutes
+# One interactive popup per check keeps the oneshot service well inside its
+# TimeoutStartSec; remaining due events are picked up by the next run/timer.
+MAX_POPUPS_PER_RUN = 1
 
 
 def now_ts() -> float:
@@ -17,7 +20,11 @@ def now_ts() -> float:
 def event_time_text(timestamp: float) -> str:
     if not timestamp:
         return "No time"
-    return datetime.fromtimestamp(timestamp).strftime("%d-%m-%Y %H:%M")
+    try:
+        moment = datetime.fromtimestamp(timestamp)
+    except (OverflowError, OSError, ValueError):
+        return "No time"
+    return moment.strftime("%d-%m-%Y %H:%M")
 
 
 def notification_title(event: Event) -> str:
@@ -86,25 +93,35 @@ def check_all(send: bool = True) -> tuple[bool, list[Event]]:
 
     Returns (state_changed, notifications_fired). When `send` is False the
     due events are only marked, never displayed.
+
+    Only one process may dispatch popups at a time. A second timer that fires
+    while a popup is open skips this run; its event stays due and is handled
+    by the next invocation, so no event is displayed twice and the oneshot
+    never exceeds its service timeout.
     """
-    state = store.load()
-    changed = auto_complete(state)
-    due = due_notifications(state)
-    fired: list[Event] = []
-    for event in due:
+    with store.notify_lock() as acquired:
+        if not acquired:
+            return False, []
+        state = store.load()
+        changed = auto_complete(state)
+        due = due_notifications(state)
         if send:
-            action = notifier.show_popup(event.id)
-            _handle_action(event, action)
-            if event.snoozed or action == notifier.ACTION_DISMISS:
-                fired.append(event)
-        else:
-            event.notified = True
-        changed = True
-    if changed:
-        store.save(state)
-    # Keep exact-time timers armed for every still-pending notification.
-    scheduler.arm_all(state)
-    return changed, fired
+            due = due[:MAX_POPUPS_PER_RUN]
+        fired: list[Event] = []
+        for event in due:
+            if send:
+                action = notifier.show_popup(event.id)
+                _handle_action(event, action)
+                if event.snoozed or action == notifier.ACTION_DISMISS:
+                    fired.append(event)
+            else:
+                event.notified = True
+            changed = True
+        if changed:
+            store.save(state)
+        # Keep exact-time timers armed for every still-pending notification.
+        scheduler.arm_all(state)
+        return changed, fired
 
 
 def refresh_completion() -> None:

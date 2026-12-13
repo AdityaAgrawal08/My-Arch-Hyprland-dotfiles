@@ -45,12 +45,14 @@ class NotificationWindow(QWidget):
 
         heading = QLabel(title)
         heading.setObjectName("empty-title")
+        heading.setTextFormat(Qt.PlainText)
         heading.setWordWrap(True)
         heading.setStyleSheet("font-size: 13px; font-weight: 700;")
         layout.addWidget(heading)
 
         detail = QLabel(body or "Event reminder")
         detail.setObjectName("empty-sub")
+        detail.setTextFormat(Qt.PlainText)
         detail.setWordWrap(True)
         layout.addWidget(detail, 1)
 
@@ -76,6 +78,12 @@ class NotificationWindow(QWidget):
     def _choose(self, action: str) -> None:
         self.chosen = action
         self.close()
+
+    def keyPressEvent(self, event) -> None:  # type: ignore[no-untyped-def]
+        if event.key() == Qt.Key_Escape:
+            self.close()
+        else:
+            super().keyPressEvent(event)
 
 
 def show(title: str, body: str, timeout_ms: int = 90_000) -> str | None:

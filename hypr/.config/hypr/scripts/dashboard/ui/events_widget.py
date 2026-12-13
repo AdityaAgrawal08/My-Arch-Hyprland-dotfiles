@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..core import scheduler
-from ..core.models import DashboardState, Event, new_id
+from ..core.models import MAX_TIMESTAMP, DashboardState, Event, new_id
 from ..core.store import save as save_state
 from .theme import fade_swap
 from .widgets import (
@@ -30,7 +30,20 @@ from .widgets import (
 def _format_moment(timestamp: float) -> str:
     if not timestamp:
         return "No date"
-    return datetime.fromtimestamp(timestamp).strftime("%a, %d %b · %H:%M")
+    try:
+        moment = datetime.fromtimestamp(timestamp)
+    except (OverflowError, OSError, ValueError):
+        return "No date"
+    return moment.strftime("%a, %d %b · %H:%M")
+
+
+def _safe_epoch(timestamp: float) -> int:
+    """Epoch seconds that QDateTime accepts, or 0 for invalid values."""
+    try:
+        seconds = int(timestamp)
+    except (OverflowError, ValueError):
+        return 0
+    return seconds if 0 < seconds <= MAX_TIMESTAMP else 0
 
 
 class EventRow(MouseAwareMixin, QFrame):
@@ -58,6 +71,8 @@ class EventRow(MouseAwareMixin, QFrame):
         text_column.setSpacing(2)
 
         name = QLabel(event.name or "Untitled event")
+        # User-provided text must never be parsed as rich text / HTML.
+        name.setTextFormat(Qt.PlainText)
         if event.completed:
             name.setObjectName("struck")
         text_column.addWidget(name)
@@ -68,11 +83,13 @@ class EventRow(MouseAwareMixin, QFrame):
         elif event.snoozed and not event.completed:
             moment_text += "  •  Snoozed 5m"
         moment = QLabel(moment_text)
+        moment.setTextFormat(Qt.PlainText)
         moment.setObjectName("subtext")
         text_column.addWidget(moment)
 
         if event.description:
             description = QLabel(event.description)
+            description.setTextFormat(Qt.PlainText)
             description.setObjectName("subtext")
             text_column.addWidget(description)
 
@@ -156,12 +173,14 @@ class EventsPanel(QWidget):
 
     def _form(self, event: Event | None) -> Event | None:
         default_end = QDateTime.currentDateTime().addSecs(86400)
-        if event is not None and event.end_at:
-            end_default = QDateTime.fromSecsSinceEpoch(int(event.end_at))
+        end_seconds = _safe_epoch(event.end_at) if event is not None else 0
+        if end_seconds:
+            end_default = QDateTime.fromSecsSinceEpoch(end_seconds)
         else:
             end_default = default_end
-        if event is not None and event.notify_at:
-            notify_default = QDateTime.fromSecsSinceEpoch(int(event.notify_at))
+        notify_seconds = _safe_epoch(event.notify_at) if event is not None else 0
+        if notify_seconds:
+            notify_default = QDateTime.fromSecsSinceEpoch(notify_seconds)
         else:
             # By default the reminder fires exactly when the event time is
             # reached. The user may still set an earlier time explicitly.

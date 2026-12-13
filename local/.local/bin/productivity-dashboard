@@ -10,12 +10,21 @@ if [[ "${1:-}" == "--check-notifications" ]]; then
     exec "$PYTHON" "$APP" --check-notifications
 fi
 
-RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-LOCK="$RUNTIME/productivity-dashboard.launch.lock"
-PIDFILE="$RUNTIME/productivity-dashboard.pid"
-CLOSEFILE="$RUNTIME/productivity-dashboard.close"
-STAMPFILE="$RUNTIME/productivity-dashboard.click"
-mkdir -p "$RUNTIME" 2>/dev/null || true
+# Keep every mutable file in a private 0700 directory inside the user runtime
+# directory. Never follow a symlink or write into someone else's directory.
+RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/productivity-dashboard"
+LOCK="$RUNTIME/launch.lock"
+PIDFILE="$RUNTIME/dashboard.pid"
+STAMPFILE="$RUNTIME/click"
+
+[[ -L "$RUNTIME" ]] && exit 0
+mkdir -p -m 700 "$RUNTIME" 2>/dev/null || exit 0
+[[ -d "$RUNTIME" && ! -L "$RUNTIME" && -O "$RUNTIME" ]] || exit 0
+chmod 700 "$RUNTIME" 2>/dev/null || true
+
+for path in "$LOCK" "$PIDFILE" "$STAMPFILE"; do
+    [[ -L "$path" ]] && exit 0
+done
 
 exec 9>"$LOCK"
 flock -n 9 || exit 0
@@ -37,13 +46,15 @@ if [[ -f "$PIDFILE" ]]; then
         && [[ -r "/proc/$pid/cmdline" ]] \
         && tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null \
             | grep -qF -- "$APP"; then
-        touch "$CLOSEFILE" 2>/dev/null || true
+        closefile="$RUNTIME/close.$pid"
+        [[ -L "$closefile" ]] || touch "$closefile" 2>/dev/null || true
         exec 9>&-
         exit 0
     fi
 fi
 
-rm -f "$CLOSEFILE"
+# No live instance: drop stale close requests before starting a fresh one.
+rm -f "$RUNTIME"/close.* 2>/dev/null || true
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland}"
 export PYTHONUNBUFFERED=1
 
@@ -55,4 +66,10 @@ printf '%s\n' "$newpid" > "$PIDFILE"
 exec 9>&-
 
 wait "$newpid" || true
-rm -f "$PIDFILE" "$CLOSEFILE"
+# A fast restart may already have replaced the PID file; never delete the
+# new instance's file (that would allow a duplicate dashboard to start).
+current="$(tr -dc '0-9' < "$PIDFILE" 2>/dev/null || true)"
+if [[ "$current" == "$newpid" ]]; then
+    rm -f "$PIDFILE"
+fi
+rm -f "$RUNTIME/close.$newpid"

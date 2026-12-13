@@ -15,10 +15,12 @@ REPO = Path(__file__).resolve().parents[2]
 LAUNCHER = REPO / "local/.local/bin/productivity-dashboard"
 
 FAKE_APP = """\
-import os, sys, time
+import os, time
 runtime = os.environ['XDG_RUNTIME_DIR']
+root = os.path.join(runtime, 'productivity-dashboard')
+os.makedirs(root, mode=0o700, exist_ok=True)
 open(os.path.join(runtime, 'started'), 'w').write('yes')
-close = os.path.join(runtime, 'productivity-dashboard.close')
+close = os.path.join(root, f'close.{os.getpid()}')
 deadline = time.time() + 20
 while time.time() < deadline:
     if os.path.exists(close):
@@ -40,9 +42,13 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("flock -n 9", text)
         self.assertIn("400", text)  # debounce window
         self.assertIn("STAMPFILE", text)
-        self.assertIn("CLOSEFILE", text)
+        self.assertIn('closefile="$RUNTIME/close.$pid"', text)
         self.assertIn("9>&-", text)  # child does not inherit the lock
         self.assertIn('grep -qF -- "$APP"', text)
+        self.assertIn("mkdir -p -m 700", text)
+        self.assertIn("! -L", text)
+        self.assertIn('-O "$RUNTIME"', text)
+        self.assertIn('if [[ "$current" == "$newpid" ]]', text)
 
     def test_toggle_debounce_and_close(self) -> None:
         with tempfile.TemporaryDirectory(prefix="dash-launch-") as tmp:
@@ -66,18 +72,21 @@ class LauncherTests(unittest.TestCase):
             while time.time() < deadline and not (runtime / "started").exists():
                 time.sleep(0.05)
             self.assertTrue((runtime / "started").exists(), "app never started")
-            pidfile = runtime / "productivity-dashboard.pid"
+            root = runtime / "productivity-dashboard"
+            pidfile = root / "dashboard.pid"
             self.assertTrue(pidfile.exists())
             pid = int(pidfile.read_text().strip())
             self.assertTrue(Path(f"/proc/{pid}").exists())
+            self.assertEqual(stat.S_IMODE(root.stat().st_mode), 0o700)
+            closefile = root / f"close.{pid}"
 
             # Within 400 ms a second click is ignored (debounce).
             subprocess.run(["bash", str(LAUNCHER)], env=env, timeout=5)
-            self.assertFalse((runtime / "productivity-dashboard.close").exists())
+            self.assertFalse(closefile.exists())
 
             time.sleep(0.5)
             subprocess.run(["bash", str(LAUNCHER)], env=env, timeout=5)
-            self.assertTrue((runtime / "productivity-dashboard.close").exists())
+            self.assertTrue(closefile.exists())
 
             try:
                 first.wait(timeout=10)

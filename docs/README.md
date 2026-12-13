@@ -45,13 +45,13 @@ removed `system-dashboard`, a non-existent `hyprland.conf`, and the legacy
 | [system-overview.md](system-overview.md) | Repository inventory, reference deployment state, architecture, generated files, legacy material |
 | [installation-and-package-management.md](installation-and-package-management.md) | `install.sh`, package groups, AUR bootstrap, Stow behavior, services, legacy `scripts/core` pipeline |
 | [hyprland-configuration.md](hyprland-configuration.md) | `hyprland.lua`, monitor/environment/autostart, appearance, keybindings, window rules, Hypridle, Hyprlock, Hyprpaper |
-| [hyprland-automation-scripts.md](hyprland-automation-scripts.md) | Battery notifier, adaptive font, UI scaling, Waybar scaling, workspace helpers, power menu, close confirmation, night light |
+| [hyprland-automation-scripts.md](hyprland-automation-scripts.md) | Battery notifier, UI scaling, Waybar scaling, workspace helpers, power menu, close confirmation, night light |
 | [task-manager.md](task-manager.md) | `taskmgr`/`sysmon` GTK4 system explorer, nine pages, data provenance, truth audit, limitations |
 | [autotheme-and-wallpaper-engine.md](autotheme-and-wallpaper-engine.md) | Wallpaper backends, palette extraction, Matugen, theme construction, templates, per-surface integration, picker, state, fallbacks |
 | [scene-aware-theming.md](scene-aware-theming.md) | Pillow-only attention map, metrics, tags, strategy, seed selection, resource budget, scene regression tests |
 | [waybar-status-bar.md](waybar-status-bar.md) | Module layout, active/inactive modules, styling tokens, scaling, Bluetooth provider |
 | [wofi-launcher.md](wofi-launcher.md) | Launcher, browser picker, power menu, confirmation dialog, generated styles |
-| [terminal-shell-and-prompt.md](terminal-shell-and-prompt.md) | Kitty, Fish, Starship, opacity model, adaptive font integration, encrypted-vault `cd` |
+| [terminal-shell-and-prompt.md](terminal-shell-and-prompt.md) | Kitty, Fish, Starship, opacity model, encrypted-vault `cd` |
 | [notifications-gtk-and-lock-screen.md](notifications-gtk-and-lock-screen.md) | Dunst, GTK 3/4, Hyprlock, observed SDDM Maya/GRUB state |
 | [trash-management-system.md](trash-management-system.md) | CAS trash architecture, SQLite schema, `safe-rm`, CLI, manifests, timers, installation, risks |
 | [neovim-configuration.md](neovim-configuration.md) | Core options/keymaps/autocommands, wallpaper-derived colorscheme, LSP, AutoImport, completion, document mode, plugins |

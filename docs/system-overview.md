@@ -116,7 +116,7 @@ targets aside before linking.
   hyprpaper        nvim/opencode/
         │                │
         ├── Hyprland automation scripts
-        │   adaptive-font, ui-scale, waybar-scale,
+        │   ui-scale, waybar-scale,
         │   battery-notify, workspace helpers,
         │   power menu, close confirmation
         │
@@ -130,7 +130,7 @@ targets aside before linking.
 
 | Flow | Trigger | Result |
 | --- | --- | --- |
-| Login | `hyprland.start` | Battery notifier, adaptive font, NetworkManager applet, Waybar, wallpaper restore, PolicyKit user service, Bluetooth applet, clipboard watchers |
+| Login | `hyprland.start` | Battery notifier, NetworkManager applet, Waybar, wallpaper restore, PolicyKit user service, Bluetooth applet, clipboard watchers |
 | Wallpaper switch | `SUPER+T` or CLI | Paint wallpaper, analyse scene, extract a weighted seed/palette, run Matugen, render surfaces, reload Waybar/Kitty/Dunst, update borders |
 | Terminal opacity | `terminal` function | Fade Kitty opacity, write per-instance mode, switch generated Kitty variant, update Neovim transparency |
 | UI scale | `SUPER+=` / `SUPER+-` | Change focused monitor scale, regenerate Waybar CSS |

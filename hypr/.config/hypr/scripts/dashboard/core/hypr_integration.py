@@ -6,6 +6,9 @@ import subprocess
 from typing import Any
 
 WINDOW_CLASS = "productivity-dashboard"
+# Hyprland window addresses are 0x-prefixed hexadecimal. Validate before
+# interpolating one into an evaluated Lua expression.
+ADDRESS_PATTERN = re.compile(r"^0x[0-9a-fA-F]{1,16}$")
 
 
 def _json(*args: str) -> Any:
@@ -88,7 +91,7 @@ def place_window(address: str, x: int, y: int, width: int, height: int) -> None:
 
 
 def raise_window(address: str) -> None:
-    if not address:
+    if not ADDRESS_PATTERN.fullmatch(address or ""):
         return
     lua = f'hl.dsp.focus({{ window = "address:{address}" }})'
     try:

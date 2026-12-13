@@ -6,16 +6,14 @@ are noted below.
 ## Purpose
 
 Describes the helper scripts in `hypr/.config/hypr/scripts/` that provide
-battery notifications, adaptive terminal sizing, UI scaling, Waybar scaling,
-workspace management, power control, close confirmation, and night-light
-control.
+battery notifications, UI scaling, Waybar scaling, workspace management,
+power control, close confirmation, and night-light control.
 
 ## Scope
 
 In scope:
 
 - `battery-notify.sh`, `battery-notify.c`, compiled `battery-notify`
-- `adaptive-font.py`
 - `ui-scale.py`
 - `waybar-scale.py`
 - `switch_workspace.sh`
@@ -41,7 +39,6 @@ Out of scope:
 | `battery-notify.sh` | Bash | Compile and run the C notifier |
 | `battery-notify.c` | C | UPower D-Bus threshold notifications |
 | `battery-notify` | Binary | Tracked but Stow-ignored; rebuilt on demand |
-| `adaptive-font.py` | Python | Resize Kitty font/padding based on window size |
 | `ui-scale.py` | Python | Change focused monitor scale |
 | `waybar-scale.py` | Python | Scale and theme Waybar CSS |
 | `switch_workspace.sh` | Bash | Previous/next populated workspace |
@@ -104,60 +101,6 @@ Limitations:
 - Exits with an error if UPower or a battery device is unavailable.
 - The tracked binary can be stale; the wrapper rebuilds it when the source is
   newer.
-
-## Adaptive terminal font
-
-`adaptive-font.py` keeps Kitty font size and padding proportional to the tiled
-window size.
-
-Tuning:
-
-| Setting | Value |
-| --- | --- |
-| Base font | 10.0 |
-| Minimum font | 7.0 |
-| Maximum font | 14.0 |
-| Scale padding | true |
-| Base padding | 12.0 |
-| Minimum padding | 6.0 |
-| Maximum padding | 12.0 |
-| Debounce | 0.3 s |
-| Fallback base area | 1276 × 674 |
-| Fallback base scale | 1.5 |
-
-Algorithm:
-
-1. Use `$XDG_RUNTIME_DIR/adaptive-font.pid` to enforce one instance.
-2. Compute the focused monitor’s usable logical area from
-   `hyprctl -j monitors`, subtracting gaps/borders and the reserved bar area.
-3. Connect to Hyprland’s `.socket2.sock`, discovered from
-   `HYPRLAND_INSTANCE_SIGNATURE` or the newest `$XDG_RUNTIME_DIR/hypr/*`.
-4. Watch `openwindow`, `closewindow`, `movewindow`, `resizewindow`,
-   `changefloatingmode`, `fullscreen`, `monitoradded`, `monitorremoved`,
-   `activespecial`, and `configreloaded`.
-5. After debounce, read `hyprctl -j clients` and `-j monitors`.
-6. For mapped clients of class `kitty`:
-   ```text
-   scale = sqrt(window_area / BASE_AREA) * monitor_scale / BASE_SCALE
-   font  = clamp(BASE_FONT * scale, MIN_FONT, MAX_FONT)
-   pad   = clamp(BASE_PADDING * scale, MIN_PADDING, MAX_PADDING)
-   ```
-7. Send:
-   ```bash
-   kitten @ --to unix:$XDG_RUNTIME_DIR/kitty-<pid> set-font-size --all <font>
-   kitten @ --to unix:$XDG_RUNTIME_DIR/kitty-<pid> set-spacing --all padding=<pad>
-   ```
-8. Remember the last applied values per PID and remove stale PIDs.
-
-Dependencies: Kitty remote control, `kitten`, `hyprctl`, Hyprland event socket.
-
-Limitations:
-
-- PID reuse is detected only by checking `/proc/<pid>/cmdline` for
-  `adaptive-font`.
-- Only class `kitty` is handled.
-- The baseline is recomputed on each start; no configuration is persisted.
-- Retries every 2 seconds if the event socket is unavailable.
 
 ## UI scaling
 
@@ -357,7 +300,6 @@ Used by clangd for `battery-notify.c`. It does not affect runtime compilation.
 5. Start Hyprland and verify:
    ```bash
    pgrep -a battery-notify
-   pgrep -af adaptive-font
    ~/.config/hypr/scripts/waybar-scale.py apply
    ~/.config/hypr/scripts/switch_workspace.sh next
    ```
@@ -370,7 +312,7 @@ Validated:
 - Bash syntax for shell scripts.
 - Python syntax for Python scripts.
 - Battery notifier source behavior.
-- Adaptive font and Waybar scaling behavior in the live session.
+- Waybar scaling behavior in the live session.
 - Workspace script logic and dispatcher syntax.
 - `confirm_close.sh` process-tree logic by inspection.
 
@@ -390,7 +332,7 @@ Not validated:
   `SIGUSR2` is the documented reload signal.
 - `increase_workspace.sh` assumes numeric workspace IDs and `jq`.
 - `circular_workspace.sh` parses human-readable `hyprctl` output.
-- `adaptive-font.py` and `ui-scale.py` require a live Hyprland socket.
+- `ui-scale.py` requires a live Hyprland socket.
 - The battery notifier has no unit file.
 
 ## Related documentation

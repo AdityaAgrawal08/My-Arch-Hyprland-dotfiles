@@ -20,7 +20,6 @@ In scope:
 - `fish/.config/fish/`
 - `starship/.config/starship.toml`
 - `terminal.fish`, `kitty-opacity.fish`
-- `adaptive-font.py` integration
 - Autotheme Kitty variants and Neovim’s transparency reader
 
 Out of scope:
@@ -44,7 +43,6 @@ Out of scope:
 | `fish/.config/fish/conf.d/fish_frozen_key_bindings.fish` | Fish 4.3 key-binding migration |
 | `fish/.config/fish/fish_variables` | Universal variables (runtime, ignored) |
 | `starship/.config/starship.toml` | Prompt configuration |
-| `hypr/.config/hypr/scripts/adaptive-font.py` | Adaptive font/padding daemon |
 | `~/.cache/autotheme/kitty.conf` | Active generated Kitty include |
 | `~/.cache/autotheme/kitty-opaque.conf` | Opaque variant |
 | `~/.cache/autotheme/kitty-transparent.conf` | Transparent variant |
@@ -102,7 +100,6 @@ state from `~/.cache/kitty/main.json`.
 
 Remote control is required by:
 
-- `adaptive-font.py` (`set-font-size`, `set-spacing`)
 - `terminal.fish` / `kitty-opacity.fish` (`set-background-opacity`)
 - `wallpaper_switch.sh kitty-mode` (`set-colors`)
 
@@ -190,42 +187,6 @@ active_border_color     <theme.accent>
 inactive_border_color   <theme.border>
 color0..color15         extracted ANSI palette
 ```
-
-### Adaptive font
-
-`adaptive-font.py` adjusts font and padding from tiled window size.
-
-Tuning:
-
-| Setting | Value |
-| --- | --- |
-| Base font | 10.0 |
-| Min font | 7.0 |
-| Max font | 14.0 |
-| Base padding | 12.0 |
-| Min padding | 6.0 |
-| Max padding | 12.0 |
-| Base area | 1276 × 674 |
-| Base scale | 1.5 |
-| Debounce | 0.3 s |
-
-Formula:
-
-```text
-scale = sqrt(window_area / BASE_AREA) * monitor_scale / BASE_SCALE
-font  = clamp(BASE_FONT * scale, MIN_FONT, MAX_FONT)
-pad   = clamp(BASE_PADDING * scale, MIN_PADDING, MAX_PADDING)
-```
-
-It sends:
-
-```bash
-kitten @ --to unix:$XDG_RUNTIME_DIR/kitty-<pid> set-font-size --all <font>
-kitten @ --to unix:$XDG_RUNTIME_DIR/kitty-<pid> set-spacing --all padding=<pad>
-```
-
-Full daemon behavior is in
-[hyprland-automation-scripts.md](hyprland-automation-scripts.md).
 
 ### Neovim transparency integration
 

@@ -50,6 +50,8 @@ class ClickableLabel(QLabel):
 
     def __init__(self, text: str = "") -> None:
         super().__init__(text)
+        # Task names are arbitrary user text; never interpret them as markup.
+        self.setTextFormat(Qt.PlainText)
         self.setTextInteractionFlags(Qt.NoTextInteraction)
         self._press_pos = None
 

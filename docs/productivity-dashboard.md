@@ -17,6 +17,7 @@ layer-shell overlay or a terminal UI.
 | `local/.local/bin/productivity-dashboard` | Toggle launcher / timer entry point. |
 | `waybar/.config/waybar/config.jsonc` | Clock `on-click` hook. |
 | `hypr/.config/hypr/hyprland.lua` | Floating window rule for the dashboard (matched by window title). |
+| `tests/dashboard/` | Headless core, UI, launcher, integration, and security tests. |
 
 ## Architecture
 
@@ -49,6 +50,31 @@ All data lives in `~/.local/share/productivity-dashboard/state.json`.
 Writes are atomic (temp file + `os.replace`) and guarded by an advisory
 `flock`. A missing or corrupt file falls back to an empty state.
 
+## Hardening
+
+- State is validated on load. IDs must be uuid4 hex strings (invalid ones are
+  regenerated), and timestamps must be finite and inside 1970..2100; `NaN`,
+  `inf`, negative and absurd values become `0` so they can never reach
+  `datetime`/`math.ceil`/`systemd-run`. The state reader refuses symlinks
+  (`O_NOFOLLOW`) and files larger than 8 MiB.
+- The state directory is `0700`; the state, lock, and notify-lock files are
+  `0600`. The launcher keeps its PID/close/click files in a private
+  `$XDG_RUNTIME_DIR/productivity-dashboard/` directory (`0700`), rejects
+  symlinked runtime paths, and uses one `close.<pid>` file per instance.
+- Task/event names and descriptions are rendered with `Qt.PlainText`; the
+  `notify-send` fallback escapes Pango markup (`&`, `<`, `>`). A crafted name
+  cannot inject HTML/rich text into the UI or the notification daemon.
+- Event IDs are validated at the state and CLI boundaries, the popup is spawned
+  with one `--notify=<id>` token, and systemd unit names are built from a
+  validated ID (or a SHA-256 fallback), never from raw state.
+- Notification dispatch is serialized with a non-blocking `flock`, and a run
+  shows at most one popup (`MAX_POPUPS_PER_RUN`). A timer that fires while a
+  popup is open skips; the event stays due for the next minutely check. The
+  oneshot therefore never approaches its 180 s timeout, and no event is shown
+  twice.
+- Hyprland window addresses are checked against `^0x[0-9a-fA-F]{1,16}$` before
+  being interpolated into `hyprctl eval` Lua.
+
 ## Usage
 
 - Click the Waybar clock/date to open the dashboard; click it again to close.
@@ -69,6 +95,7 @@ Writes are atomic (temp file + `os.replace`) and guarded by an advisory
 ```bash
 python3 -m compileall -q ~/.config/hypr/scripts/dashboard
 bash -n ~/.local/bin/productivity-dashboard
+QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests/dashboard -t .
 ~/.local/bin/productivity-dashboard --check-notifications
 systemctl --user status productivity-dashboard-notify.timer
 ```

@@ -5,7 +5,8 @@ ConditionPathExists=%h/.local/bin/productivity-dashboard
 
 [Service]
 Type=oneshot
-# The notification waits for the user's Snooze/Dismiss action (up to ~98s).
+# At most one popup is dispatched per run (waiting up to ~102s for the user's
+# Snooze/Dismiss action), so this timeout is never reached in practice.
 TimeoutStartSec=180
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=%t/bus
 ExecStart=%h/.local/bin/productivity-dashboard --check-notifications
