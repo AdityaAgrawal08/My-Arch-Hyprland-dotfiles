@@ -6,8 +6,8 @@ are noted below.
 ## Purpose
 
 Describes the helper scripts in `hypr/.config/hypr/scripts/` that provide
-battery notifications, UI scaling, Waybar scaling, workspace management,
-power control, close confirmation, and night-light control.
+battery notifications, UI scaling, cursor zoom, Waybar scaling, workspace
+management, power control, close confirmation, and night-light control.
 
 ## Scope
 
@@ -15,6 +15,7 @@ In scope:
 
 - `battery-notify.sh`, `battery-notify.c`, compiled `battery-notify`
 - `ui-scale.py`
+- `zoom_toggle.sh`
 - `waybar-scale.py`
 - `switch_workspace.sh`
 - `circular_workspace.sh`
@@ -40,6 +41,7 @@ Out of scope:
 | `battery-notify.c` | C | UPower D-Bus threshold notifications |
 | `battery-notify` | Binary | Tracked but Stow-ignored; rebuilt on demand |
 | `ui-scale.py` | Python | Change focused monitor scale |
+| `zoom_toggle.sh` | Bash | Toggle built-in cursor zoom |
 | `waybar-scale.py` | Python | Scale and theme Waybar CSS |
 | `switch_workspace.sh` | Bash | Previous/next populated workspace |
 | `circular_workspace.sh` | Bash | Cycle populated workspaces |
@@ -134,6 +136,31 @@ Limitations:
 - Runtime-only; a config reload or login restores `1.5`.
 - Only the focused monitor is changed.
 - Some monitor modes have no valid whole-pixel scale candidates.
+
+## Cursor zoom
+
+`zoom_toggle.sh` toggles Hyprland’s built-in cursor magnifier around the
+pointer.
+
+Usage:
+
+```bash
+zoom_toggle.sh          # toggle between 1.0 and 2.0
+zoom_toggle.sh 3.0      # toggle between 1.0 and 3.0
+```
+
+Behavior:
+
+- Rejects a non-numeric factor with exit code 2.
+- Runs a single `hyprctl eval` that reads
+  `hl.get_config("cursor.zoom_factor")` and applies the new value with
+  `hl.config({ cursor = { zoom_factor = ... } })`.
+- Treats the current value as zoomed when it is above `1.0`.
+
+Limitations:
+
+- Runtime-only; a config reload restores `1.0`.
+- Bound to `SUPER+Z` with the default 2× target.
 
 ## Waybar scaling
 

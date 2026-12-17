@@ -205,6 +205,10 @@ hl.bind(mainMod .. " + M", hl.dsp.exit())
 hl.bind("SUPER + L", hl.dsp.exec_cmd("~/.config/hypr/scripts/power-menu.sh"))
 
 
+-- Cursor zoom (Hyprland's built-in magnifier)
+hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd("~/.config/hypr/scripts/zoom_toggle.sh"),
+  { description = "Toggle cursor zoom (2x)" })
+
 -- Global UI scale (whole monitor)
 -- On a US layout, "+" is Shift+=, so bind both = and Shift+=.
 hl.bind(mainMod .. " + equal",

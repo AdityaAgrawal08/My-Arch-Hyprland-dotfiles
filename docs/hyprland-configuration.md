@@ -247,6 +247,7 @@ The mouse sensitivity applies only to a device named `epic-mouse-v1`.
 | `SUPER+Shift+V` | Clipboard history picker |
 | `SUPER+M` | Exit Hyprland |
 | `SUPER+L` | Power menu |
+| `SUPER+Z` | Toggle cursor zoom (1× ↔ 2×) |
 | `SUPER+=` / `SUPER+Shift+=` | Increase UI scale |
 | `SUPER+-` / `SUPER+Shift+-` | Decrease UI scale |
 | `SUPER+F` | Toggle floating |
@@ -274,6 +275,12 @@ The mouse sensitivity applies only to a device named `epic-mouse-v1`.
 
 There is no `SUPER+I` dashboard binding in the active configuration; `SUPER+I`
 now opens the Task Manager described in [task-manager.md](task-manager.md).
+
+`SUPER+Z` runs `~/.config/hypr/scripts/zoom_toggle.sh`, which toggles
+Hyprland’s built-in cursor magnifier (`cursor:zoom_factor`) between 1× and 2×.
+The script reads the live value with `hl.get_config("cursor.zoom_factor")` and
+applies it with `hl.config` through a single `hyprctl eval`. A config reload
+resets zoom to 1×.
 
 ## Window rules
 
@@ -439,6 +446,7 @@ Not verified:
 ## Known limitations
 
 - Monitor mode and scale are fixed to `1920x1080@60` and `1.5`.
+- Cursor zoom is runtime-only; a config reload resets it to 1×.
 - `hypridle` is not started by `hyprland.lua`; its service is disabled.
 - The PolicyKit agent is a systemd user service and is not launched by
   `hyprland.lua`.
