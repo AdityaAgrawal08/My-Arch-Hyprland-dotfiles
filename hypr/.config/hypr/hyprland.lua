@@ -133,6 +133,12 @@ hl.config({
     },
   },
 
+  cursor = {
+    -- Keep the magnified image crisp instead of bilinear-smoothed once the
+    -- zoom tween settles. Fractional factors become pixelated rather than blurry.
+    zoom_disable_aa = true,
+  },
+
   xwayland = {
     force_zero_scaling = false,
   },
@@ -207,12 +213,34 @@ hl.bind("SUPER + L", hl.dsp.exec_cmd("~/.config/hypr/scripts/power-menu.sh"))
 
 -- Cursor zoom (Hyprland's built-in magnifier)
 -- SUPER+Z toggles between 1x and the saved max zoom (state file, default 2x).
--- SUPER+SHIFT+Z opens the animated scrubber to pick and save that max zoom.
+-- SUPER+SHIFT+Z enters a no-UI adjustment submap: Up/Down step the live zoom,
+-- Enter saves the preview as the new default (keeping it applied), Esc cancels
+-- and restores the zoom that was active before entering.
 hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd("~/.config/hypr/scripts/zoom_toggle.sh"),
   { description = "Toggle cursor zoom (saved max)" })
 
-hl.bind(mainMod .. " + SHIFT + Z", hl.dsp.exec_cmd("~/.config/hypr/scripts/zoom_scrubber.py"),
-  { description = "Set cursor zoom strength" })
+hl.bind(mainMod .. " + SHIFT + Z", function()
+  hl.dispatch(hl.dsp.exec_cmd("~/.config/hypr/scripts/zoom_toggle.sh --adjust-start"))
+  hl.dispatch(hl.dsp.submap("zoom-adjust"))
+end, { description = "Adjust cursor zoom (Up/Down, Enter save, Esc cancel)" })
+
+hl.define_submap("zoom-adjust", function()
+  hl.bind("up", hl.dsp.exec_cmd("~/.config/hypr/scripts/zoom_toggle.sh --adjust-step 1"),
+    { repeating = true, description = "Increase zoom" })
+
+  hl.bind("down", hl.dsp.exec_cmd("~/.config/hypr/scripts/zoom_toggle.sh --adjust-step -1"),
+    { repeating = true, description = "Decrease zoom" })
+
+  hl.bind("Return", function()
+    hl.dispatch(hl.dsp.exec_cmd("~/.config/hypr/scripts/zoom_toggle.sh --adjust-commit"))
+    hl.dispatch(hl.dsp.submap("reset"))
+  end, { description = "Save zoom and leave adjustment mode" })
+
+  hl.bind("Escape", function()
+    hl.dispatch(hl.dsp.exec_cmd("~/.config/hypr/scripts/zoom_toggle.sh --adjust-cancel"))
+    hl.dispatch(hl.dsp.submap("reset"))
+  end, { description = "Cancel zoom adjustment" })
+end)
 
 -- Global UI scale (whole monitor)
 -- On a US layout, "+" is Shift+=, so bind both = and Shift+=.
@@ -400,19 +428,6 @@ hl.window_rule({
   match  = { class = "^com\\.aditya\\.taskmgr$" },
   float  = true,
   center = true,
-})
-
--- Cursor zoom scrubber (camera-style overlay opened by SUPER+SHIFT+Z).
--- The Qt window sizes itself to the monitor and draws its own rounded card,
--- backdrop and shadow, so Hyprland only keeps it floating and undecorated.
-hl.window_rule({
-  name        = "zoom-scrubber-window-rules",
-  match       = { title = "^Zoom Scrubber$" },
-  float       = true,
-  border_size = 0,
-  no_anim     = true,
-  no_blur     = true,
-  no_shadow   = true,
 })
 
 -- Productivity Dashboard (opened by clicking the Waybar clock)

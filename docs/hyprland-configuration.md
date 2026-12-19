@@ -248,7 +248,7 @@ The mouse sensitivity applies only to a device named `epic-mouse-v1`.
 | `SUPER+M` | Exit Hyprland |
 | `SUPER+L` | Power menu |
 | `SUPER+Z` | Toggle cursor zoom (1× ↔ saved max, default 2×) |
-| `SUPER+Shift+Z` | Open the cursor zoom scrubber to set and save the max zoom |
+| `SUPER+Shift+Z` | Adjust live zoom from 1× (or current zoom) with Up/Down; Enter saves, Esc cancels (no UI) |
 | `SUPER+=` / `SUPER+Shift+=` | Increase UI scale |
 | `SUPER+-` / `SUPER+Shift+-` | Decrease UI scale |
 | `SUPER+F` | Toggle floating |
@@ -285,17 +285,21 @@ repository; missing or invalid files fall back to `2.0`). The script reads the
 live value with `hl.get_config("cursor.zoom_factor")` and applies a smooth
 `~240 ms` ease-out tween with `hl.timer` in a single `hyprctl eval`. A config
 reload resets the live zoom to `1.0`, but the saved max zoom persists.
+`cursor:zoom_disable_aa = true` is enabled, so once the tween settles the
+magnified image uses nearest-neighbor sampling: edges stay crisp instead of
+bilinear blur, at the cost of visible pixels and more jagged edges at
+fractional factors. During the tween Hyprland still uses smooth sampling.
 
-`SUPER+Shift+Z` opens `~/.config/hypr/scripts/zoom_scrubber.py`, an animated
-camera-style overlay (PySide6) for choosing that saved max. It snaps the live
-zoom to `1.0` while open, captures a blurred screenshot backdrop and cursor
-loupe with `grim`, and animates the readout, rail and knob. `Enter`/`Space`
-saves the value (animating the live zoom to it if zoom was active when opened),
-`Esc`/click outside cancels and restores the previous zoom, and a second
-`SUPER+Shift+Z` cancels the running scrubber. The panel offers `1.1×–5.0×` in
-`0.05` steps by keyboard or `0.1` by scroll. Colors follow the autotheme
-palette. The float, borderless window rule below keeps Hyprland from animating
-or decorating the overlay window itself.
+- `SUPER+Shift+Z` enters a Hyprland keybind submap (`zoom-adjust`) with no
+window, overlay or other interface. It starts a live preview of the cursor
+magnifier on the current workspace: the current zoom factor if already
+zoomed, otherwise `1.0` (no magnification). `Up` increases and `Down`
+decreases the live factor in `0.25×` steps (`1.0×–5.0×`), with key repeat;
+`Enter` saves the preview as the new default and keeps it applied live, while
+`Esc` restores the zoom level that was active before entering and leaves the
+saved default unchanged. While the submap is active, those four keys are
+captured by Hyprland; mouse input is unaffected. The preview state is held in
+`$XDG_RUNTIME_DIR/hypr-zoom-adjust/session`.
 
 ## Window rules
 
@@ -317,23 +321,11 @@ hl.window_rule({
   match = { class = "^kitty$" },
   no_blur = true,
 })
-
-hl.window_rule({
-  name = "zoom-scrubber-window-rules",
-  match = { title = "^Zoom Scrubber$" },
-  float = true,
-  border_size = 0,
-  no_anim = true,
-  no_blur = true,
-  no_shadow = true,
-})
 ```
 
 - Maximize requests are suppressed for all windows.
 - Class `my-window` receives a 10 px border.
 - Kitty windows have compositor blur disabled.
-- The cursor zoom scrubber stays floating and undecorated; Qt draws its own
-  full-monitor backdrop, rounded card and animation.
 
 ## Hypridle
 
@@ -428,9 +420,7 @@ Required:
   `hyprsunset`, `cliphist`, `wl-clipboard`
 - `hyprpolkitagent`, `nm-applet`, `blueman-applet`
 - `jq`, `python3`, `gcc`, `pkg-config`, GIO development files
-- `pyside6` for the cursor zoom scrubber
-- `awww`, `matugen`, `python-pillow` for autotheme (Pillow is also used by the
-  zoom scrubber for screenshot blur)
+- `awww`, `matugen`, `python-pillow` for autotheme
 
 ## Reproduction
 
@@ -478,8 +468,8 @@ Not verified:
 - Cursor zoom’s live factor is runtime-only; a config reload resets it to 1×.
   The saved max zoom in `~/.local/state/hypr/zoom-factor` persists and is not
   part of the repository.
-- The cursor zoom scrubber targets the focused monitor; multi-monitor loupe
-  placement was not exercised.
+- While `SUPER+Shift+Z` adjustment is active, `Up`, `Down`, `Enter`, and `Esc`
+  are captured by the `zoom-adjust` submap until `Enter` or `Esc`.
 - `hypridle` is not started by `hyprland.lua`; its service is disabled.
 - The PolicyKit agent is a systemd user service and is not launched by
   `hyprland.lua`.

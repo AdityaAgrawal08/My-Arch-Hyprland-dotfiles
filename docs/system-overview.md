@@ -119,7 +119,7 @@ targets aside before linking.
         │   ui-scale, waybar-scale,
         │   battery-notify, workspace helpers,
         │   power menu, close confirmation,
-        │   cursor zoom toggle and scrubber
+        │   cursor zoom toggle and adjustment
         │
         └── Autotheme
             wallpaper_switch.sh, wallpaper_picker.sh,
@@ -135,7 +135,7 @@ targets aside before linking.
 | Wallpaper switch | `SUPER+T` or CLI | Paint wallpaper, analyse scene, extract a weighted seed/palette, run Matugen, render surfaces, reload Waybar/Kitty/Dunst, update borders |
 | Terminal opacity | `terminal` function | Fade Kitty opacity, write per-instance mode, switch generated Kitty variant, update Neovim transparency |
 | UI scale | `SUPER+=` / `SUPER+-` | Change focused monitor scale, regenerate Waybar CSS |
-| Cursor zoom | `SUPER+Z` / `SUPER+Shift+Z` | Toggle live zoom against saved max, or open animated scrubber to choose and save it |
+| Cursor zoom | `SUPER+Z` / `SUPER+Shift+Z` | Toggle live zoom against saved max, or enter a no-UI submap to preview and save it with Up/Down/Enter/Esc |
 | Trash | `safe-rm` / `trash` | Hash content, store blob, update SQLite catalog, restore/purge/clean |
 | Editor | `nvim` | Load core modules, LSP, completion, document mode, pinned plugins, and the wallpaper-derived colorscheme |
 | Agent CLI | `opencode` | Load provider/MCP/plugin config, secrets from environment, skills and global instructions |
@@ -164,7 +164,8 @@ targets aside before linking.
 | `~/.cache/autotheme/wallpaper` | `wallpaper_switch.sh` | Current wallpaper |
 | `~/.cache/wallpaper_state` | `wallpaper_switch.sh` | Legacy current-wallpaper file |
 | `~/.local/state/kitty-opacity` | `terminal.fish` | Saved Kitty opacity |
-| `~/.local/state/hypr/zoom-factor` | `zoom_scrubber.py` | Saved cursor zoom max factor (outside repo) |
+| `~/.local/state/hypr/zoom-factor` | `zoom_toggle.sh` | Saved cursor zoom max factor (outside repo) |
+| `$XDG_RUNTIME_DIR/hypr-zoom-adjust/session` | `zoom_toggle.sh` | In-progress cursor zoom adjustment session |
 | `$XDG_RUNTIME_DIR/kitty-mode-<pid>` | Fish/terminal | Per-instance opacity mode |
 | `~/.cache/waybar/style.css` | `waybar-scale.py` | Scaled and themed Waybar CSS |
 | `hypr/.config/hypr/themes/wallpapers/thumbs/` | `ensure_thumb` | Thumbnail cache (ignored) |
