@@ -41,7 +41,7 @@ Out of scope:
 | `battery-notify.c` | C | UPower D-Bus threshold notifications |
 | `battery-notify` | Binary | Tracked but Stow-ignored; rebuilt on demand |
 | `ui-scale.py` | Python | Change focused monitor scale |
-| `zoom_toggle.sh` | Bash | Toggle built-in cursor zoom |
+| `zoom_toggle.sh` | Bash | Toggle, animate and live-adjust built-in cursor zoom |
 | `waybar-scale.py` | Python | Scale and theme Waybar CSS |
 | `switch_workspace.sh` | Bash | Previous/next populated workspace |
 | `circular_workspace.sh` | Bash | Cycle populated workspaces |
@@ -140,27 +140,79 @@ Limitations:
 ## Cursor zoom
 
 `zoom_toggle.sh` toggles Hyprland’s built-in cursor magnifier around the
-pointer.
+pointer and handles the no-UI `SUPER+Shift+Z` adjustment submap.
+
+Saved max state:
+
+- `${XDG_STATE_HOME:-~/.local/state}/hypr/zoom-factor`, normally
+  `~/.local/state/hypr/zoom-factor`.
+- Plain decimal text (for example `2.50`), written atomically with mode `0600`
+  inside a `0700` directory.
+- Outside the dotfiles repository, so it survives reloads and is never
+  committed.
+- Missing, corrupt, oversized, non-regular or symlinked files fall back to the
+  default `2.0`; values are clamped to `1.0–5.0`.
+
+In-progress adjustment state:
+
+- `$XDG_RUNTIME_DIR/hypr-zoom-adjust/session` stores the pre-adjustment zoom
+  factor and current preview factor (`0600` in a `0700` runtime directory).
+- A `flock` lock in the same directory serializes repeated key steps.
+- The session file is removed on `Enter` or `Esc`; a config reload resets the
+  live zoom and starts fresh on the next invocation.
 
 Usage:
 
 ```bash
-zoom_toggle.sh          # toggle between 1.0 and 2.0
-zoom_toggle.sh 3.0      # toggle between 1.0 and 3.0
+zoom_toggle.sh                    # toggle 1.0 <-> saved max (animated)
+zoom_toggle.sh 3.0                # toggle 1.0 <-> 3.0 (one-off, not saved)
+zoom_toggle.sh --get              # print saved max (default 2.0)
+zoom_toggle.sh --adjust-start     # start preview session (internal bind)
+zoom_toggle.sh --adjust-step 1    # step preview up 0.1 (also -1 for down)
+zoom_toggle.sh --adjust-commit    # save preview and keep it applied
+zoom_toggle.sh --adjust-cancel    # restore pre-session zoom
 ```
 
-Behavior:
+Toggle behavior (`SUPER+Z`):
 
-- Rejects a non-numeric factor with exit code 2.
+- Rejects a non-numeric factor outside `1.0–10.0` with exit code 2.
 - Runs a single `hyprctl eval` that reads
-  `hl.get_config("cursor.zoom_factor")` and applies the new value with
-  `hl.config({ cursor = { zoom_factor = ... } })`.
-- Treats the current value as zoomed when it is above `1.0`.
+  `hl.get_config("cursor.zoom_factor")` and applies a `~240 ms` ease-out cubic
+  tween using Hyprland’s Lua `hl.timer` (15 steps × 16 ms). Overlapping
+  animations cancel the previous timer through `_G.__zoom_anim`.
+- Treats the current value as zoomed when it is above `1.0`; if zoomed, the
+  default toggle animates to `1.0`, otherwise to the saved max.
 
-Limitations:
+Adjustment mode (submap `zoom-adjust`, bound to `SUPER+Shift+Z`):
 
-- Runtime-only; a config reload restores `1.0`.
-- Bound to `SUPER+Z` with the default 2× target.
+- No window, overlay, screenshot, or GUI process is created. Only Hyprland’s
+  native cursor magnifier changes live on the current workspace.
+- On entry, reads the live zoom factor. If zoom is off (`1.0`), the preview
+  starts at `1.0`; if zoom is active, it starts at the live factor. The
+  preview is applied immediately.
+- `Up` increases and `Down` decreases the live factor by `0.1×` per press
+  (repeating while held), clamped to `1.0–5.0×`. Changes are applied directly
+  with `hl.config`, canceling any in-flight tween. With
+  `cursor:zoom_disable_aa = true` (set in `hyprland.lua`), the settled preview
+  uses nearest-neighbor sampling, so it is pixel-crisp rather than blurred;
+  fractional factors show harder, jagged pixel edges.
+- `Enter` saves the preview atomically as the new default and leaves the live
+  zoom applied at that level. `Esc` leaves the saved default untouched and
+  animates the live zoom back to the factor active before entering. Both exit
+  the submap.
+- While the submap is active, `Up`/`Down`/`Enter`/`Esc` are captured by
+  Hyprland; mouse input still works.
+- The script uses only Hyprland Lua plus `bash`, `awk`, and `flock`; it needs
+  no Python, Qt, Pillow, `grim`, or screenshot capture.
+
+Requirements and limitations:
+
+- Requires Hyprland with Lua keybind submaps and `hl.timer` support (verified
+  live on Hyprland 0.57.2).
+- Live zoom is runtime-only; a config reload restores `1.0`. The saved max
+  zoom persists across reloads.
+- Adjustment targets the focused monitor through Hyprland’s built-in
+  magnifier.
 
 ## Waybar scaling
 
@@ -340,6 +392,9 @@ Validated:
 - Python syntax for Python scripts.
 - Battery notifier source behavior.
 - Waybar scaling behavior in the live session.
+- Cursor zoom toggle and no-UI adjustment modes: saved-state persistence,
+  state guards, step clamping, commit/cancel semantics, and live zoom
+  apply/restore behavior.
 - Workspace script logic and dispatcher syntax.
 - `confirm_close.sh` process-tree logic by inspection.
 
@@ -360,6 +415,8 @@ Not validated:
 - `increase_workspace.sh` assumes numeric workspace IDs and `jq`.
 - `circular_workspace.sh` parses human-readable `hyprctl` output.
 - `ui-scale.py` requires a live Hyprland socket.
+- `zoom_toggle.sh` requires Hyprland Lua submaps and `hl.timer`; the live zoom
+  factor remains runtime-only.
 - The battery notifier has no unit file.
 
 ## Related documentation
