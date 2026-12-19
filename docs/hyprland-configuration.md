@@ -294,7 +294,7 @@ fractional factors. During the tween Hyprland still uses smooth sampling.
 window, overlay or other interface. It starts a live preview of the cursor
 magnifier on the current workspace: the current zoom factor if already
 zoomed, otherwise `1.0` (no magnification). `Up` increases and `Down`
-decreases the live factor in `0.25×` steps (`1.0×–5.0×`), with key repeat;
+decreases the live factor in `0.1×` steps (`1.0×–5.0×`), with key repeat;
 `Enter` saves the preview as the new default and keeps it applied live, while
 `Esc` restores the zoom level that was active before entering and leaves the
 saved default unchanged. While the submap is active, those four keys are

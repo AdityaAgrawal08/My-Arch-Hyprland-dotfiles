@@ -30,7 +30,7 @@ LOCK_FILE="$RUNTIME_DIR/lock"
 DEFAULT_FACTOR="2.0"
 MIN_FACTOR="1.0"
 MAX_FACTOR="5.0"
-STEP="0.25"
+STEP="0.1"
 
 is_decimal() {
   [[ "${1:-}" =~ ^[0-9]+([.][0-9]+)?$ ]]

@@ -157,20 +157,20 @@ class ZoomToggleTests(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(self.session_file.parent.stat().st_mode), 0o700)
 
         self.assertEqual(self.run_script("--adjust-step", "1").returncode, 0)
-        self.assertAlmostEqual(self.live_value(), 1.25)
-        self.assertEqual(self.session_file.read_text(), "1.0000 1.25\n")
+        self.assertAlmostEqual(self.live_value(), 1.1)
+        self.assertEqual(self.session_file.read_text(), "1.0000 1.10\n")
 
         self.assertEqual(self.run_script("--adjust-step", "1").returncode, 0)
-        self.assertAlmostEqual(self.live_value(), 1.5)
+        self.assertAlmostEqual(self.live_value(), 1.2)
         self.assertEqual(self.run_script("--adjust-step", "-1").returncode, 0)
-        self.assertAlmostEqual(self.live_value(), 1.25)
+        self.assertAlmostEqual(self.live_value(), 1.1)
 
         result = self.run_script("--adjust-commit")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(self.session_file.exists())
-        self.assertEqual(self.state_file.read_text(), "1.25\n")
-        self.assertAlmostEqual(self.live_value(), 1.25)
-        self.assertEqual(self.run_script("--get").stdout, "1.25\n")
+        self.assertEqual(self.state_file.read_text(), "1.10\n")
+        self.assertAlmostEqual(self.live_value(), 1.1)
+        self.assertEqual(self.run_script("--get").stdout, "1.10\n")
         self.assertEqual(stat.S_IMODE(self.state_file.stat().st_mode), 0o600)
         self.assertEqual(stat.S_IMODE(self.state_file.parent.stat().st_mode), 0o700)
 
@@ -183,7 +183,7 @@ class ZoomToggleTests(unittest.TestCase):
         self.assertEqual(self.session_file.read_text(), "3.2500 3.25\n")
 
         self.assertEqual(self.run_script("--adjust-step", "1").returncode, 0)
-        self.assertAlmostEqual(self.live_value(), 3.5)
+        self.assertAlmostEqual(self.live_value(), 3.35)
 
         result = self.run_script("--adjust-cancel")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -198,7 +198,7 @@ class ZoomToggleTests(unittest.TestCase):
         self.assertAlmostEqual(self.live_value(), 1.0)
         self.assertEqual(self.session_file.read_text(), "1.0000 1.00\n")
         self.assertEqual(self.run_script("--adjust-step", "1").returncode, 0)
-        self.assertAlmostEqual(self.live_value(), 1.25)
+        self.assertAlmostEqual(self.live_value(), 1.1)
         self.assertEqual(self.run_script("--adjust-cancel").returncode, 0)
         self.assertAlmostEqual(self.live_value(), 1.0)
         self.assertFalse(self.session_file.exists())
@@ -216,13 +216,13 @@ class ZoomToggleTests(unittest.TestCase):
 
     def test_adjust_step_bounds(self) -> None:
         self.assertEqual(self.run_script("--adjust-start").returncode, 0)
-        write_private(self.session_file, "1.0000 1.10\n")
+        write_private(self.session_file, "1.0000 1.05\n")
         self.assertEqual(self.run_script("--adjust-step", "-1").returncode, 0)
         self.assertAlmostEqual(self.live_value(), 1.0)
         self.assertEqual(self.run_script("--adjust-step", "-1").returncode, 0)
         self.assertEqual(self.session_file.read_text(), "1.0000 1.00\n")
 
-        write_private(self.session_file, "1.0000 4.75\n")
+        write_private(self.session_file, "1.0000 4.95\n")
         self.assertEqual(self.run_script("--adjust-step", "1").returncode, 0)
         self.assertAlmostEqual(self.live_value(), 5.0)
         self.assertEqual(self.run_script("--adjust-step", "1").returncode, 0)

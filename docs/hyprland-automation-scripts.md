@@ -168,7 +168,7 @@ zoom_toggle.sh                    # toggle 1.0 <-> saved max (animated)
 zoom_toggle.sh 3.0                # toggle 1.0 <-> 3.0 (one-off, not saved)
 zoom_toggle.sh --get              # print saved max (default 2.0)
 zoom_toggle.sh --adjust-start     # start preview session (internal bind)
-zoom_toggle.sh --adjust-step 1    # step preview up 0.25 (also -1 for down)
+zoom_toggle.sh --adjust-step 1    # step preview up 0.1 (also -1 for down)
 zoom_toggle.sh --adjust-commit    # save preview and keep it applied
 zoom_toggle.sh --adjust-cancel    # restore pre-session zoom
 ```
@@ -190,7 +190,7 @@ Adjustment mode (submap `zoom-adjust`, bound to `SUPER+Shift+Z`):
 - On entry, reads the live zoom factor. If zoom is off (`1.0`), the preview
   starts at `1.0`; if zoom is active, it starts at the live factor. The
   preview is applied immediately.
-- `Up` increases and `Down` decreases the live factor by `0.25×` per press
+- `Up` increases and `Down` decreases the live factor by `0.1×` per press
   (repeating while held), clamped to `1.0–5.0×`. Changes are applied directly
   with `hl.config`, canceling any in-flight tween. With
   `cursor:zoom_disable_aa = true` (set in `hyprland.lua`), the settled preview
