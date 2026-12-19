@@ -16,6 +16,7 @@ In scope:
 - `battery-notify.sh`, `battery-notify.c`, compiled `battery-notify`
 - `ui-scale.py`
 - `zoom_toggle.sh`
+- `zoom_scrubber.py`
 - `waybar-scale.py`
 - `switch_workspace.sh`
 - `circular_workspace.sh`
@@ -41,7 +42,8 @@ Out of scope:
 | `battery-notify.c` | C | UPower D-Bus threshold notifications |
 | `battery-notify` | Binary | Tracked but Stow-ignored; rebuilt on demand |
 | `ui-scale.py` | Python | Change focused monitor scale |
-| `zoom_toggle.sh` | Bash | Toggle built-in cursor zoom |
+| `zoom_toggle.sh` | Bash | Toggle or animate built-in cursor zoom |
+| `zoom_scrubber.py` | Python (PySide6) | Animated camera-style cursor zoom scrubber |
 | `waybar-scale.py` | Python | Scale and theme Waybar CSS |
 | `switch_workspace.sh` | Bash | Previous/next populated workspace |
 | `circular_workspace.sh` | Bash | Cycle populated workspaces |
@@ -140,27 +142,85 @@ Limitations:
 ## Cursor zoom
 
 `zoom_toggle.sh` toggles Hyprland’s built-in cursor magnifier around the
-pointer.
+pointer, and `zoom_scrubber.py` provides the animated scrubber for choosing
+the saved max zoom.
 
-Usage:
+Saved max state:
+
+- `${XDG_STATE_HOME:-~/.local/state}/hypr/zoom-factor`, normally
+  `~/.local/state/hypr/zoom-factor`.
+- Plain decimal text (for example `2.50`), written atomically by the scrubber
+  with mode `0600` inside a `0700` directory.
+- Outside the dotfiles repository, so it survives reloads and is never
+  committed.
+- Missing, corrupt, oversized, non-regular or symlinked files fall back to the
+  default `2.0`; values are clamped to the scrubber range `1.1–5.0`.
+
+`zoom_toggle.sh` usage:
 
 ```bash
-zoom_toggle.sh          # toggle between 1.0 and 2.0
-zoom_toggle.sh 3.0      # toggle between 1.0 and 3.0
+zoom_toggle.sh                 # toggle 1.0 <-> saved max
+zoom_toggle.sh 3.0             # toggle 1.0 <-> 3.0 (one-off, not saved)
+zoom_toggle.sh --animate-to F  # animate live factor from current to F
+zoom_toggle.sh --set F         # set live factor immediately
+zoom_toggle.sh --get           # print the saved max (default 2.0)
 ```
 
 Behavior:
 
-- Rejects a non-numeric factor with exit code 2.
+- Rejects a non-numeric factor outside `1.0–10.0` with exit code 2.
 - Runs a single `hyprctl eval` that reads
-  `hl.get_config("cursor.zoom_factor")` and applies the new value with
-  `hl.config({ cursor = { zoom_factor = ... } })`.
-- Treats the current value as zoomed when it is above `1.0`.
+  `hl.get_config("cursor.zoom_factor")` and applies a `~240 ms` ease-out cubic
+  tween using Hyprland’s Lua `hl.timer` (15 steps × 16 ms). Overlapping
+  animations cancel the previous timer through `_G.__zoom_anim`.
+- Treats the current value as zoomed when it is above `1.0`; if zoomed, the
+  default toggle animates to `1.0`, otherwise to the saved max.
+- Ignores the default toggle while the scrubber is open by checking the
+  scrubber’s runtime marker and verifying the recorded PID belongs to
+  `zoom_scrubber.py`.
 
-Limitations:
+`zoom_scrubber.py` (bound to `SUPER+Shift+Z`):
 
-- Runtime-only; a config reload restores `1.0`.
-- Bound to `SUPER+Z` with the default 2× target.
+- Single instance: a second launch sends `cancel` to the running scrubber over
+  a `QLocalServer` socket in `$XDG_RUNTIME_DIR/hypr-zoom-scrubber/` and exits.
+- On open, records the live zoom factor, snaps to `1.0` if zoomed so the
+  overlay is not magnified, captures the focused monitor with `grim`, and
+  builds a blurred/dimmed backdrop plus a sharp circular loupe centered on the
+  cursor. If `grim` fails, the lens falls back to a stylized ring grid.
+- UI: monitor-sized borderless PySide6 window with a centered glass card,
+  monospace readout, category label, animated rail (ticks and half-step
+  labels from `1.5×` to `5×`), glowing knob, and camera-style lens tick ring.
+  Entry/exit fade and scale animations are driven by Qt property animations;
+  colors come from `~/.cache/autotheme/theme.json` with neutral fallbacks.
+- Confirm atomically saves the chosen value; if zoom was active before
+  opening, `zoom_toggle.sh --animate-to VALUE` animates the live magnifier in
+  parallel with the overlay fade-out. Cancel leaves the saved value untouched
+  and restores the previous live factor if zoom was active.
+- Screenshot files are written to the private runtime directory as temporary
+  files and deleted immediately after loading; the active marker is cleaned up
+  on exit.
+
+Controls:
+
+| Input | Action |
+| --- | --- |
+| Drag / click rail | Set zoom continuously |
+| Scroll | ±0.1 (Shift: ±0.5) |
+| `←` / `→` (or `↓` / `↑`) | ±0.05 |
+| `Shift` + `←` / `→` | ±0.5 |
+| `Home` / `End` | Minimum (`1.1×`) / maximum (`5.0×`) |
+| `R` | Reset to `2.0×` |
+| `Enter` / `Space` | Save and close |
+| `Esc` / click outside card | Cancel and close |
+
+Requirements and limitations:
+
+- Requires Hyprland’s Lua `hl.timer` support (verified live on Hyprland 0.57.2),
+  plus `pyside6`, `python-pillow`, and `grim`.
+- Live zoom is runtime-only; a config reload restores `1.0`. The saved max
+  zoom persists across reloads.
+- Targets the focused monitor only; verified on the single `eDP-1` output at
+  `1920x1080` scale `1.5`.
 
 ## Waybar scaling
 
@@ -340,6 +400,9 @@ Validated:
 - Python syntax for Python scripts.
 - Battery notifier source behavior.
 - Waybar scaling behavior in the live session.
+- Cursor zoom toggle, scrubber state persistence, offscreen rendering and
+  controls, and live open/cancel/confirm behavior including live zoom restore
+  and apply.
 - Workspace script logic and dispatcher syntax.
 - `confirm_close.sh` process-tree logic by inspection.
 
@@ -350,6 +413,7 @@ Not validated:
   workspace states.
 - Power menu sound playback on the reference deployment.
 - Night-light toggle visual effect.
+- Zoom scrubber loupe placement on multi-monitor layouts.
 
 ## Known limitations
 
@@ -360,6 +424,8 @@ Not validated:
 - `increase_workspace.sh` assumes numeric workspace IDs and `jq`.
 - `circular_workspace.sh` parses human-readable `hyprctl` output.
 - `ui-scale.py` requires a live Hyprland socket.
+- `zoom_scrubber.py` requires Hyprland Lua `hl.timer`, `PySide6`, Pillow and
+  `grim`; the live zoom factor remains runtime-only.
 - The battery notifier has no unit file.
 
 ## Related documentation

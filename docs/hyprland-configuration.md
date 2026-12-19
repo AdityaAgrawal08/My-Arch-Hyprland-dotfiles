@@ -247,7 +247,8 @@ The mouse sensitivity applies only to a device named `epic-mouse-v1`.
 | `SUPER+Shift+V` | Clipboard history picker |
 | `SUPER+M` | Exit Hyprland |
 | `SUPER+L` | Power menu |
-| `SUPER+Z` | Toggle cursor zoom (1× ↔ 2×) |
+| `SUPER+Z` | Toggle cursor zoom (1× ↔ saved max, default 2×) |
+| `SUPER+Shift+Z` | Open the cursor zoom scrubber to set and save the max zoom |
 | `SUPER+=` / `SUPER+Shift+=` | Increase UI scale |
 | `SUPER+-` / `SUPER+Shift+-` | Decrease UI scale |
 | `SUPER+F` | Toggle floating |
@@ -277,10 +278,24 @@ There is no `SUPER+I` dashboard binding in the active configuration; `SUPER+I`
 now opens the Task Manager described in [task-manager.md](task-manager.md).
 
 `SUPER+Z` runs `~/.config/hypr/scripts/zoom_toggle.sh`, which toggles
-Hyprland’s built-in cursor magnifier (`cursor:zoom_factor`) between 1× and 2×.
-The script reads the live value with `hl.get_config("cursor.zoom_factor")` and
-applies it with `hl.config` through a single `hyprctl eval`. A config reload
-resets zoom to 1×.
+Hyprland’s built-in cursor magnifier (`cursor:zoom_factor`) between `1.0` and
+the saved max zoom. The max zoom is read from
+`${XDG_STATE_HOME:-~/.local/state}/hypr/zoom-factor` (outside the dotfiles
+repository; missing or invalid files fall back to `2.0`). The script reads the
+live value with `hl.get_config("cursor.zoom_factor")` and applies a smooth
+`~240 ms` ease-out tween with `hl.timer` in a single `hyprctl eval`. A config
+reload resets the live zoom to `1.0`, but the saved max zoom persists.
+
+`SUPER+Shift+Z` opens `~/.config/hypr/scripts/zoom_scrubber.py`, an animated
+camera-style overlay (PySide6) for choosing that saved max. It snaps the live
+zoom to `1.0` while open, captures a blurred screenshot backdrop and cursor
+loupe with `grim`, and animates the readout, rail and knob. `Enter`/`Space`
+saves the value (animating the live zoom to it if zoom was active when opened),
+`Esc`/click outside cancels and restores the previous zoom, and a second
+`SUPER+Shift+Z` cancels the running scrubber. The panel offers `1.1×–5.0×` in
+`0.05` steps by keyboard or `0.1` by scroll. Colors follow the autotheme
+palette. The float, borderless window rule below keeps Hyprland from animating
+or decorating the overlay window itself.
 
 ## Window rules
 
@@ -302,11 +317,23 @@ hl.window_rule({
   match = { class = "^kitty$" },
   no_blur = true,
 })
+
+hl.window_rule({
+  name = "zoom-scrubber-window-rules",
+  match = { title = "^Zoom Scrubber$" },
+  float = true,
+  border_size = 0,
+  no_anim = true,
+  no_blur = true,
+  no_shadow = true,
+})
 ```
 
 - Maximize requests are suppressed for all windows.
 - Class `my-window` receives a 10 px border.
 - Kitty windows have compositor blur disabled.
+- The cursor zoom scrubber stays floating and undecorated; Qt draws its own
+  full-monitor backdrop, rounded card and animation.
 
 ## Hypridle
 
@@ -401,7 +428,9 @@ Required:
   `hyprsunset`, `cliphist`, `wl-clipboard`
 - `hyprpolkitagent`, `nm-applet`, `blueman-applet`
 - `jq`, `python3`, `gcc`, `pkg-config`, GIO development files
-- `awww`, `matugen`, `python-pillow` for autotheme
+- `pyside6` for the cursor zoom scrubber
+- `awww`, `matugen`, `python-pillow` for autotheme (Pillow is also used by the
+  zoom scrubber for screenshot blur)
 
 ## Reproduction
 
@@ -446,7 +475,11 @@ Not verified:
 ## Known limitations
 
 - Monitor mode and scale are fixed to `1920x1080@60` and `1.5`.
-- Cursor zoom is runtime-only; a config reload resets it to 1×.
+- Cursor zoom’s live factor is runtime-only; a config reload resets it to 1×.
+  The saved max zoom in `~/.local/state/hypr/zoom-factor` persists and is not
+  part of the repository.
+- The cursor zoom scrubber targets the focused monitor; multi-monitor loupe
+  placement was not exercised.
 - `hypridle` is not started by `hyprland.lua`; its service is disabled.
 - The PolicyKit agent is a systemd user service and is not launched by
   `hyprland.lua`.
