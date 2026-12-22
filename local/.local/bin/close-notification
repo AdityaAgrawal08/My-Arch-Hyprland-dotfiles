@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# close-notification - pause dunst and close all notifications
+#
+# Pauses notification popups (new ones are queued by dunst) and closes
+# everything currently displayed or waiting. Use resume-notification to
+# unpause; queued notifications are then replayed with their original time.
+set -euo pipefail
+
+if ! command -v dunstctl >/dev/null 2>&1; then
+    printf 'error: dunstctl not found (is dunst installed?)\n' >&2
+    exit 1
+fi
+
+dunstctl set-paused true
+dunstctl close-all
+
+printf 'Notifications paused and all closed.\n'

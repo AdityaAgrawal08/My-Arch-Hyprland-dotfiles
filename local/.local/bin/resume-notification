@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+# resume-notification - unpause dunst and replay notifications that arrived
+# while paused, labelled with the time they originally arrived.
+#
+# While dunst is paused, new notifications are held in its waiting queue.
+# close-all moves that queue into history, where each entry keeps its original
+# timestamp and content. This script snapshots history, flushes the queue,
+# replays the new entries as "Previous Notification : 12th Nov, 14:05", then
+# unpauses dunst.
+
+import json
+import shutil
+import subprocess
+import sys
+import time
+
+MONTHS = (
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+)
+
+
+def dunstctl(*args):
+    return subprocess.run(
+        ["dunstctl", *args],
+        check=True,
+        text=True,
+        capture_output=True,
+    )
+
+
+def history_entries():
+    output = dunstctl("history").stdout
+    try:
+        payload = json.loads(output)
+    except json.JSONDecodeError:
+        return []
+    data = payload.get("data") or []
+    entries = data[0] if data else []
+    return entries if isinstance(entries, list) else []
+
+
+def field(entry, name, default=""):
+    value = entry.get(name)
+    if not isinstance(value, dict):
+        return default
+    return value.get("data", default)
+
+
+def format_timestamp(timestamp_us):
+    try:
+        timestamp_us = int(timestamp_us)
+    except (TypeError, ValueError):
+        return ""
+    # Dunst records history timestamps with a monotonic clock that includes
+    # suspend time (CLOCK_BOOTTIME on Linux), in microseconds.
+    clock = getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC)
+    age = time.clock_gettime(clock) - timestamp_us / 1_000_000
+    arrival = time.localtime(time.time() - age)
+
+    day = arrival.tm_mday
+    if 10 <= day % 100 <= 20:
+        suffix = "th"
+    else:
+        suffix = {1: "st", 2: "nd", 3: "rd"}.get(day % 10, "th")
+
+    return (
+        f"{day}{suffix} {MONTHS[arrival.tm_mon - 1]}, "
+        f"{arrival.tm_hour:02d}:{arrival.tm_min:02d}"
+    )
+
+
+def replay(entry):
+    summary = str(field(entry, "summary") or "")
+    body = str(field(entry, "body") or "")
+    appname = str(field(entry, "appname") or "")
+    icon = str(field(entry, "icon_path") or "")
+    urgency = str(field(entry, "urgency") or "").lower()
+    category = str(field(entry, "category") or "")
+
+    when = format_timestamp(field(entry, "timestamp"))
+    title = f"Previous Notification : {when}" if when else "Previous Notification"
+    text = f"{summary}\n{body}" if summary and body else (summary or body)
+
+    command = ["notify-send"]
+    if appname:
+        command += ["--app-name", appname]
+    if icon:
+        command += ["--icon", icon]
+    if urgency in ("low", "normal", "critical"):
+        command += ["--urgency", urgency]
+    if category:
+        command += ["--category", category]
+    command += ["--", title, text]
+
+    subprocess.run(command, check=True, text=True, capture_output=True)
+
+
+def main():
+    if shutil.which("dunstctl") is None:
+        print("error: dunstctl not found (is dunst installed?)", file=sys.stderr)
+        return 1
+
+    try:
+        paused = dunstctl("is-paused").stdout.strip() == "true"
+    except subprocess.CalledProcessError as error:
+        print(f"error: cannot query dunst: {error}", file=sys.stderr)
+        return 1
+
+    if not paused:
+        print("Notifications are not paused.")
+        return 0
+
+    try:
+        before = {str(field(entry, "id")) for entry in history_entries()}
+        dunstctl("close-all")
+        captured = [
+            entry
+            for entry in history_entries()
+            if str(field(entry, "id")) not in before
+        ]
+        # History is newest-first; replay oldest-first so the newest ends on top.
+        captured.reverse()
+        dunstctl("set-paused", "false")
+    except subprocess.CalledProcessError as error:
+        print(f"error: failed to resume notifications: {error}", file=sys.stderr)
+        return 1
+
+    replayed = 0
+    for entry in captured:
+        notification_id = str(field(entry, "id"))
+        try:
+            replay(entry)
+        except subprocess.CalledProcessError as error:
+            print(
+                f"warning: could not replay notification {notification_id}: {error}",
+                file=sys.stderr,
+            )
+            continue
+        if notification_id:
+            try:
+                dunstctl("history-rm", notification_id)
+            except subprocess.CalledProcessError:
+                pass
+        replayed += 1
+
+    if replayed:
+        print(f"Notifications resumed; replayed {replayed} previous notification(s).")
+    else:
+        print("Notifications resumed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

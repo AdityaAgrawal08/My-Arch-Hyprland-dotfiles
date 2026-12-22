@@ -40,6 +40,8 @@ Out of scope:
 | `~/.config/dunst/dunstrc.d/autotheme.conf` | Generated drop-in |
 | `/usr/lib/systemd/user/dunst.service` | Packaged D-Bus service |
 | `~/.cache/autotheme/theme.json` | Palette source |
+| `local/.local/bin/close-notification` | Pause dunst and close all notifications |
+| `local/.local/bin/resume-notification` | Unpause dunst |
 
 ### Service
 
@@ -179,6 +181,30 @@ notify-send "Theme test" "This should use the wallpaper colors."
 - `journalctl --user -u dunst` shows no color/parse errors beyond the
   pre-existing `show_age_threshold` warning.
 - Visual colors were not confirmed under controlled conditions.
+
+### Pausing and resuming
+
+Two helpers in `~/.local/bin` (from `local/.local/bin/`) wrap `dunstctl`:
+
+| Command | Effect |
+| --- | --- |
+| `close-notification` | `dunstctl set-paused true` then `dunstctl close-all`; closes displayed notifications and the waiting queue |
+| `resume-notification` | Unpauses and replays notifications queued while paused as `Previous Notification : 12th Nov, 14:05` |
+
+Killing `dunst` is not used because the D-Bus service restarts it on the next
+notification. While paused, dunst queues new notifications as *waiting*;
+`close-all` clears the queue (entries remain in history), and unpausing shows
+whatever is still queued.
+
+`resume-notification` snapshots history IDs, runs `close-all` while still
+paused so the waiting queue lands in history with its original content and
+timestamp (a microsecond monotonic clock including suspend, converted to local
+time), removes those entries from history, unpauses, and replays each one with
+`notify-send`. The replayed title is `Previous Notification : <day><suffix>
+<Mon>, <HH:MM>` (24-hour time, English month abbreviation); the body is the
+original summary followed by the original body. Original app name, icon,
+urgency, and category are preserved. Notifications already moved to history
+by a second `close-notification` are not replayed.
 
 ### Known limitations
 
