@@ -72,6 +72,8 @@ hl.config({
     ["col.active_border"]   = "rgba(8a8a8aff)",
     ["col.inactive_border"] = "rgba(242424ff)",
     resize_on_border        = true,
+    extend_border_grab_area = 30,
+    hover_icon_on_border    = true,
     allow_tearing           = false,
     layout                  = "dwindle",
   },
@@ -100,6 +102,7 @@ hl.config({
 
   dwindle = {
     preserve_split = true,
+    smart_resizing = true,
   },
 
   master = {
